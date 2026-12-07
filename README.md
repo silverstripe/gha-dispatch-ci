@@ -68,3 +68,11 @@ The major version type to target, can be `(blank)`, `dynamic`, `current`, `next`
 #### Minor Type
 The minor version type to target, can be `(blank)`, `dynamic`, `next-minor`, `next-patch`. Default is `dynamic`.
 `minor_type: next-minor`
+
+## Running the bats tests
+
+The dispatch CI support logic in `funcs.sh` is tested with [bats](https://github.com/bats-core/bats-core) 1.7 or newer, which needs `jq`.
+
+```bash
+bats tests/funcs.bats
+```
