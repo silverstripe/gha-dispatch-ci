@@ -183,16 +183,12 @@ runs:
       id: frameworkstatus
       shell: bash
       run: |
+        source ${{ github.action_path }}/funcs.sh
         # Get the highest currently supported framework major version
-        FRAMEWORK_HIGHEST_MAJOR=$(jq -r '.supportedModules[] | select(.packagist == "silverstripe/framework") | .majorVersionMapping | keys[]' __repositories.json | tail -n 1)
+        FRAMEWORK_HIGHEST_MAJOR=$(framework_highest_major __repositories.json)
         echo "FRAMEWORK_HIGHEST_MAJOR is $FRAMEWORK_HIGHEST_MAJOR"
-        # Check if there is y.2.0 tag for the current supported major version of framework
-        FRAMEWORK_TWO_TAG_EXISTS=0
-        TWO_TAG=$(jq -r --arg framework_highest_major "$FRAMEWORK_HIGHEST_MAJOR" '.[] | select(.name == $framework_highest_major + ".2.0")' __framework_tags.json)
+        FRAMEWORK_TWO_TAG_EXISTS=$(framework_two_tag_exists "$FRAMEWORK_HIGHEST_MAJOR" __framework_tags.json)
         rm __framework_tags.json
-        if [[ $TWO_TAG != "" ]]; then
-          FRAMEWORK_TWO_TAG_EXISTS=1
-        fi
         echo "FRAMEWORK_TWO_TAG_EXISTS is $FRAMEWORK_TWO_TAG_EXISTS"
         echo "framework_two_tag_exists=$FRAMEWORK_TWO_TAG_EXISTS" >> "$GITHUB_OUTPUT"
 
@@ -202,9 +198,8 @@ runs:
       env:
         GITHUB_REPOSITORY: ${{ github.repository }}
       run: |
-        # Create a module map of { module_major: cms_version }
-        # e.g. for silverstripe/admin it will be { "1": "4", "2": "5", "3": "6" }
-        MODULE_MAP=$(jq -r -c --arg github_repository "$GITHUB_REPOSITORY" '.supportedModules[] | select(.github == $github_repository) | .majorVersionMapping | to_entries | map({key: .value[0], value: .key}) | from_entries' __repositories.json)
+        source ${{ github.action_path }}/funcs.sh
+        MODULE_MAP=$(module_map __repositories.json "$GITHUB_REPOSITORY")
         rm __repositories.json
         echo "MODULE_MAP is $MODULE_MAP"
         echo "module_map=$MODULE_MAP" >> $GITHUB_OUTPUT
@@ -288,20 +283,8 @@ runs:
         MAJOR_BRANCH: ${{ steps.branches.outputs.major_branch }}
         BRANCH: ${{ steps.branches.outputs.branch }}
       run: |
-        SHOULD_DISPATCH=1
-        if [[ $BRANCH == "" ]]; then
-          echo "No appropriate branch found, CI will not be run"
-          SHOULD_DISPATCH=0
-        fi
-        CMS_VERSION=$(echo "$MODULE_MAP" | jq --arg major_branch "$MAJOR_BRANCH" '.[$major_branch] | tonumber')
-        if [[ $CMS_VERSION == "" ]]; then
-          echo "Major $MAJOR_BRANCH is not supported, CI will not be run"
-          SHOULD_DISPATCH=0
-        fi
-        if [[ $FRAMEWORK_TWO_TAG_EXISTS == "1" ]] && [[ $MAJOR_TYPE == "previous" ]]; then
-          echo "Major $MAJOR_BRANCH is no longer supported, CI will not be run"
-          SHOULD_DISPATCH=0
-        fi
+        source ${{ github.action_path }}/funcs.sh
+        SHOULD_DISPATCH=$(should_dispatch "$MAJOR_TYPE" "$MODULE_MAP" "$FRAMEWORK_TWO_TAG_EXISTS" "$MAJOR_BRANCH" "$BRANCH")
         echo "SHOULD_DISPATCH is $SHOULD_DISPATCH"
         echo "should_dispatch=$SHOULD_DISPATCH" >> $GITHUB_OUTPUT
 
